@@ -1,0 +1,304 @@
+<!DOCTYPE html> 
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RECUSA zero Kovi — Centro de Comando</title>
+  <link rel="icon" href="data:,">
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #060d1a; --surface: #0c1525; --surface2: #111e32;
+      --border: #1e3555; --text: #e2e8f0; --muted: #8B949E;
+      --neon-green: #39ff14; --neon-red: #ff073a; --amber: #F0A500; --cyan: #22d3ee;
+      --mono: 'JetBrains Mono', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: 'Rajdhani', sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* HEADER */
+    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+    .brand { font-size: 24px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
+    .brand span { color: var(--text); }
+    .brand span.neon { color: var(--amber); text-shadow: 0 0 10px rgba(240,165,0,0.4); }
+
+    .stats { display: flex; gap: 15px; }
+    .stat-box { background: rgba(255,255,255,0.03); border: 1px solid var(--border); padding: 8px 16px; border-radius: 6px; text-align: center; }
+    .stat-value { font-family: var(--mono); font-size: 18px; font-weight: 600; }
+    .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+
+    .btn { background: transparent; color: white; border: 1px solid var(--border); padding: 8px 16px; border-radius: 4px; cursor: pointer; font-family: 'Rajdhani'; font-weight: 600; font-size: 14px; transition: all 0.2s; }
+    .btn:hover { background: rgba(255,255,255,0.05); border-color: var(--amber); color: var(--amber); }
+
+    /* MAIN & GRID */
+    main { padding: 30px; flex: 1; overflow-y: auto; }
+    .base-section { margin-bottom: 40px; }
+    .base-title { font-size: 20px; color: var(--text); border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 20px; letter-spacing: 1px; display: flex; justify-content: space-between; }
+    
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+    .card { background: var(--surface); border-radius: 8px; padding: 20px; position: relative; display: flex; flex-direction: column; gap: 12px; transition: transform 0.2s; border: 1px solid var(--border); }
+    .card:hover { transform: translateY(-3px); border-color: var(--cyan); }
+    
+    .card.disp { border-color: rgba(57,255,20,0.3); box-shadow: inset 0 0 20px rgba(57,255,20,0.02); }
+    .card.vendido { border-color: rgba(255,7,58,0.4); opacity: 0.8; }
+    .card.urgente { border-color: var(--neon-red); box-shadow: 0 0 15px rgba(255,7,58,0.2); }
+
+    .alerta-badge { position: absolute; top: 15px; right: -30px; background: var(--neon-red); color: white; font-size: 10px; font-weight: 700; letter-spacing: 1px; padding: 4px 30px; transform: rotate(45deg); display: none; }
+    .card.vendido .alerta-badge { display: block; }
+
+    .card-placa { font-family: var(--mono); font-size: 26px; font-weight: 600; text-align: center; letter-spacing: 2px; }
+    .card.disp .card-placa { color: var(--neon-green); }
+    .card.vendido .card-placa { color: var(--neon-red); text-decoration: line-through; }
+    .card-modelo { text-align: center; font-size: 11px; color: var(--muted); text-transform: uppercase; margin-top: -8px; margin-bottom: 8px; }
+
+    .info-row { display: flex; justify-content: space-between; align-items: center; background: var(--surface2); padding: 8px 12px; border-radius: 4px; border: 1px solid var(--border); }
+    .info-label { font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+    .info-val { font-family: var(--mono); font-size: 14px; font-weight: 600; }
+    .bateria-critica { color: var(--neon-red); }
+
+    .dtc-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+    .dtc-tag { background: rgba(34,211,238,0.1); border: 1px solid rgba(34,211,238,0.3); color: var(--cyan); padding: 2px 6px; border-radius: 4px; font-family: var(--mono); font-size: 10px; cursor: help; }
+    
+    .loader { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 50vh; color: var(--amber); font-family: var(--mono); letter-spacing: 2px; }
+    .spinner { width: 40px; height: 40px; border: 3px solid rgba(240,165,0,0.2); border-top-color: var(--amber); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 15px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">RECUSA zero <span class="neon">Kovi</span></div>
+    <div class="stats">
+      <div class="stat-box"><div class="stat-value" id="st-total">0</div><div class="stat-label">Total Frota</div></div>
+      <div class="stat-box"><div class="stat-value" id="st-diag" style="color:var(--cyan)">0</div><div class="stat-label">Diagnosticados</div></div>
+      <div class="stat-box"><div class="stat-value" id="st-crit" style="color:var(--neon-red)">0</div><div class="stat-label">Risco de Recusa (Urgente)</div></div>
+    </div>
+    <div class="controls">
+      <button class="btn" onclick="sincronizarTudo()">↺ Atualizar Dados</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="loader" class="loader">
+      <div class="spinner"></div>
+      <div id="load-text">INICIANDO...</div>
+    </div>
+    <div id="main-content" style="display:none;"></div>
+  </main>
+
+<script>
+// =========================================================
+// 1. CONEXÃO DIRETA COM O SUPABASE (DTCs)
+// =========================================================
+const SB_URL = "https://uspmimhbhskuzxqwayxg.supabase.co"; 
+const SB_KEY = "sb_publishable_BkUikShBaJA1bznX9w4UsA_u5123xzv";
+
+let dtcsSupabase = []; // Vai guardar os códigos que vierem da nuvem
+
+async function carregarDTCsDoSupabase() {
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/kovi_dtcs?select=*&limit=5000`, {
+      method: 'GET',
+      headers: {
+        'apikey': SB_KEY,
+        'Authorization': `Bearer ${SB_KEY}`,
+        'Content-Type': 'application/json'
+      }
+    });
+    
+    if (res.ok) {
+      dtcsSupabase = await res.json();
+      console.log(`✅ ${dtcsSupabase.length} códigos DTC carregados do Supabase!`);
+    } else {
+      console.warn(`Supabase retornou erro: ${res.status}`);
+    }
+  } catch (erro) {
+    console.error("Erro ao puxar DTCs do Supabase:", erro);
+  }
+}
+
+function buscarInfoDTC(code) {
+  // Procura o código na lista que veio do Supabase
+  const info = dtcsSupabase.find(d => d.code === code);
+  
+  if (info) {
+    return { d: info.desc, si: info.sistema || 'Geral', se: info.sev || '—' };
+  }
+  return { d: 'Código não catalogado', si: 'Desconhecido', se: '—' };
+}
+
+// =========================================================
+// 2. O ESTERILIZADOR DE DTCs
+// =========================================================
+function esterilizarDTCs(entradaSuja) {
+  if (!entradaSuja) return [];
+  let limpo = entradaSuja.toUpperCase().replace(/[^A-Z0-9]/g, ' ');
+  let codigos = limpo.split(/\s+/).filter(c => c.length > 3);
+  return [...new Set(codigos)];
+}
+
+// =========================================================
+// 3. URLs DAS APIs (Metabase e Monitor ASB)
+// =========================================================
+const URL_ASB = "https://script.google.com/macros/s/AKfycbz27fNRRsPI2tLeb9Vrffgcfk4lzsXFzdEcMXkzlmgOQB8ep7CT9YEYiT-cnZ0jwhEJzg/exec";
+const URL_METABASE = "https://script.google.com/macros/s/AKfycbyqp4I3WwQEA0yBvPAhU2q_DDUEL6fIwm4Svc2KERzcAVUYZKD0o8oveKpGUhpbzDG7vw/exec";
+
+let frotaUnificada = [];
+
+// =========================================================
+// 4. MOTOR DE SINCRONIZAÇÃO
+// =========================================================
+async function sincronizarTudo() {
+  document.getElementById('loader').style.display = 'flex';
+  document.getElementById('main-content').style.display = 'none';
+  
+  try {
+    // 1. Puxa os DTCs do Supabase primeiro
+    document.getElementById('load-text').innerText = "BAIXANDO DICIONÁRIO DE FALHAS (SUPABASE)...";
+    await carregarDTCsDoSupabase();
+
+    // 2. Puxa ASB
+    document.getElementById('load-text').innerText = "BAIXANDO STATUS DA OPERAÇÃO...";
+    const reqASB = await fetch(URL_ASB);
+    const dadosASB = await reqASB.json();
+
+    // 3. Puxa Metabase
+    document.getElementById('load-text').innerText = "BAIXANDO TELEMETRIA E DIAGNÓSTICOS...";
+    const reqMetabase = await fetch(URL_METABASE);
+    let dadosMetabase = await reqMetabase.json();
+    
+    if(dadosMetabase.data && dadosMetabase.data.rows) {
+      const cols = dadosMetabase.data.cols.map(c => c.display_name || c.name);
+      dadosMetabase = dadosMetabase.data.rows.map(r => { const o={}; cols.forEach((c,i)=>o[c]=r[i]); return o; });
+    }
+
+    // 4. Cruzamento
+    document.getElementById('load-text').innerText = "CRUZANDO DADOS PARA PREVENÇÃO DE RECUSAS...";
+
+    frotaUnificada = dadosASB.map(carroASB => {
+      const diagMatch = dadosMetabase.find(d => 
+        (d['Placa'] || d['placa'] || '').toUpperCase() === carroASB.placa.toUpperCase()
+      );
+
+      let dtcs = [];
+      let tensaoMetabase = null;
+
+      if (diagMatch) {
+        const codigosSujos = diagMatch['Códigos encontrados'] || diagMatch['dtc'];
+        dtcs = esterilizarDTCs(codigosSujos);
+        tensaoMetabase = parseFloat(diagMatch['Tensão Bateria'] || diagMatch['tensao'] || 0);
+      }
+
+      let v = tensaoMetabase || parseFloat(carroASB.bateria || 0);
+      let route = 'MECÂNICA';
+      if (v > 0 && v < 12.0) route = 'ELÉTRICA_URGENTE';
+      else if (v < 12.4) route = 'ELÉTRICA_INVESTIGAR';
+
+      return {
+        ...carroASB,
+        bateriaReal: v,
+        dtcsProcessados: dtcs,
+        roteamento: route,
+        temDiag: !!diagMatch
+      };
+    });
+
+    renderizarSuperGrid();
+
+  } catch (err) {
+    document.getElementById('loader').innerHTML = `<div style="color:var(--neon-red)">ERRO FATAL DE CONEXÃO: ${err.message}</div>`;
+  }
+}
+
+// =========================================================
+// 5. RENDERIZAÇÃO DO SUPER PAINEL
+// =========================================================
+function renderizarSuperGrid() {
+  const content = document.getElementById('main-content');
+  content.innerHTML = '';
+
+  let contCriticos = 0;
+  let contDiag = 0;
+
+  const grupos = {};
+  frotaUnificada.forEach(carro => {
+    if (carro.roteamento === 'ELÉTRICA_URGENTE') contCriticos++;
+    if (carro.temDiag) contDiag++;
+
+    let base = "SEM LOCAL";
+    if (carro.local && carro.local !== "Sem local" && carro.local !== "—") {
+      base = carro.local.split('-')[0].toUpperCase();
+    }
+    if (!grupos[base]) grupos[base] = [];
+    grupos[base].push(carro);
+  });
+
+  document.getElementById('st-total').innerText = frotaUnificada.length;
+  document.getElementById('st-diag').innerText = contDiag;
+  document.getElementById('st-crit').innerText = contCriticos;
+
+  Object.keys(grupos).sort().forEach(base => {
+    const carrosDaBase = grupos[base];
+    
+    const section = document.createElement('div');
+    section.className = 'base-section';
+
+    section.innerHTML = `
+      <div class="base-title">
+        <div>📍 BASE: <strong>${base}</strong></div>
+        <div style="font-size: 14px; color: var(--muted);">${carrosDaBase.length} veículos</div>
+      </div>
+      <div class="grid">
+        ${carrosDaBase.map(carro => {
+          
+          const isUrgente = carro.roteamento === 'ELÉTRICA_URGENTE';
+          const corBateria = carro.bateriaReal < 12.0 ? 'var(--neon-red)' : carro.bateriaReal < 12.4 ? 'var(--amber)' : 'var(--neon-green)';
+          const routeLabel = carro.roteamento.replace('_', ' ');
+
+          // Passa o mouse nas tags e vê a mágica do Supabase
+          const tagsDTC = carro.dtcsProcessados.map(codigo => {
+            const info = buscarInfoDTC(codigo);
+            return `<span class="dtc-tag" title="${info.d} | Setor: ${info.si}">${codigo}</span>`;
+          }).join('');
+
+          return `
+            <div class="card ${carro.vendido ? 'vendido' : 'disp'} ${isUrgente ? 'urgente' : ''}">
+              ${carro.vendido ? '<div class="alerta-badge">VENDIDO</div>' : ''}
+              <div class="card-placa">${carro.placa}</div>
+              <div class="card-modelo">${carro.modelo}</div>
+              
+              <div class="info-row">
+                <span class="info-label">Bateria Real</span>
+                <span class="info-val" style="color:${corBateria}">${carro.bateriaReal.toFixed(2)}V</span>
+              </div>
+              
+              <div class="info-row">
+                <span class="info-label">Diagnóstico</span>
+                <span class="info-val" style="font-size:11px; color:${isUrgente ? 'var(--neon-red)' : 'var(--cyan)'}">${carro.temDiag ? routeLabel : 'SEM REGISTRO'}</span>
+              </div>
+
+              ${carro.dtcsProcessados.length > 0 ? `
+                <div style="margin-top: 8px;">
+                  <span class="info-label" style="font-size:9px;">Códigos DTC Encontrados:</span>
+                  <div class="dtc-tags">${tagsDTC}</div>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+    content.appendChild(section);
+  });
+
+  document.getElementById('loader').style.display = 'none';
+  content.style.display = 'block';
+}
+
+window.onload = sincronizarTudo;
+</script>
+</body>
+</html>
