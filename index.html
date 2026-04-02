@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>RECUSA zero Kovi — Diagnóstico e Monitoramento</title>
+  <title>RECUSA zero Kovi — Centro de Comando</title>
   <link rel="icon" href="data:,">
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
@@ -95,7 +95,7 @@
       <div class="panel">
         <div class="panel-title">Iniciar Diagnóstico de Veículo</div>
         <div class="input-group">
-          <input type="text" id="placa-busca" class="input-box" placeholder="DIGITE A PLACA..." maxlength="10" oninput="this.value = this.value.toUpperCase()">
+          <input type="text" id="placa-busca" class="input-box" placeholder="DIGITE A PLACA..." maxlength="10" oninput="this.value = this.value.toUpperCase()" onkeydown="if(event.key==='Enter') analisarVeiculo()">
           <button class="btn primary" onclick="analisarVeiculo()">Analisar Histórico</button>
         </div>
       </div>
@@ -115,9 +115,14 @@
             <div id="lista-dtcs">Nenhum DTC registrado.</div>
             
             <div class="ai-box">
-              <div style="color: var(--purple); font-size: 12px; font-weight: bold; letter-spacing: 1px; margin-bottom: 10px;">✦ AGENTE IA — PLANO DE AÇÃO</div>
-              <p style="font-size: 13px; color: var(--muted); margin-bottom: 10px;">Com base nas falhas e no banco de dados do Supabase, o que devo fazer?</p>
-              <button class="btn" style="border-color: var(--purple); color: var(--purple);" onclick="alert('Integração com Claude/IA vai aqui! (Requer chave API)')">Gerar Insight Diagnóstico</button>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <div style="color: var(--purple); font-size: 12px; font-weight: bold; letter-spacing: 1px;">✦ AGENTE IA — PLANO DE AÇÃO</div>
+                <button style="background:transparent; border:none; color:var(--muted); font-size:10px; cursor:pointer; text-decoration:underline;" onclick="configurarChaveIA()">🔑 Configurar API</button>
+              </div>
+              <div id="ia-resposta" style="margin-bottom: 15px;">
+                <p style="font-size: 13px; color: var(--muted);">Com base nas falhas, bateria e histórico, o que devo fazer para evitar a recusa deste carro?</p>
+              </div>
+              <button id="btn-ia" class="btn" style="border-color: var(--purple); color: var(--purple); width: 100%;" onclick="gerarInsightIA()">Gerar Insight Diagnóstico</button>
             </div>
           </div>
         </div>
@@ -163,16 +168,21 @@
 
 <script>
 // =========================================================
-// 1. CONFIGURAÇÕES E VARIÁVEIS GLOBAIS
+// 1. CONFIGURAÇÕES E CHAVES DE API (INSERIR AQUI 👇)
 // =========================================================
+
+// INSIRA A URL E A CHAVE ANON DO SEU SUPABASE AQUI:
+const SB_URL = "https://uspmimhbhskuzxqwayxg.supabase.co"; // Ex: https://xyzxyz.supabase.co
+const SB_KEY = "sb_publishable_BkUikShBaJA1bznX9w4UsA_u5123xzv"; // Ex: eyJhbGci...
+
+// PONTES DO GOOGLE APPS SCRIPT (METABASE E ASB)
 const URL_ASB = "https://script.google.com/macros/s/AKfycbz27fNRRsPI2tLeb9Vrffgcfk4lzsXFzdEcMXkzlmgOQB8ep7CT9YEYiT-cnZ0jwhEJzg/exec";
 const URL_METABASE = "https://script.google.com/macros/s/AKfycbyqp4I3WwQEA0yBvPAhU2q_DDUEL6fIwm4Svc2KERzcAVUYZKD0o8oveKpGUhpbzDG7vw/exec";
-const SB_URL = "https://uspmimhbhskuzxqwayxg.supabase.co"; 
-const SB_KEY = "sb_publishable_BkUikShBaJA1bznX9w4UsA_u5123xzv";
 
-let baseMetabase = []; // Telemetria bruta (15 dias de toda a frota)
-let baseASB = [];      // Logística do pátio
-let baseSupabase = []; // Dicionário de DTCs
+// Variáveis Globais de Dados
+let baseMetabase = []; 
+let baseASB = [];      
+let baseSupabase = []; 
 let chartInstancia = null;
 
 // =========================================================
@@ -183,7 +193,7 @@ function mudarAba(abaId) {
   document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
   
   document.getElementById('tab-' + abaId).classList.add('active');
-  event.currentTarget.classList.add('active');
+  if(event && event.currentTarget) event.currentTarget.classList.add('active');
 }
 
 // =========================================================
@@ -197,10 +207,14 @@ async function iniciarSistemas() {
   try {
     // 1. SUPABASE (Dicionário)
     msg.innerText = "1/3: BAIXANDO DICIONÁRIO DE FALHAS (SUPABASE)...";
-    const resSB = await fetch(`${SB_URL}/rest/v1/kovi_dtcs?select=*&limit=5000`, {
-      headers: { 'apikey': SB_KEY, 'Authorization': `Bearer ${SB_KEY}` }
-    });
-    if (resSB.ok) baseSupabase = await resSB.json();
+    if (SB_URL && SB_KEY && !SB_URL.includes("COLE_AQUI")) {
+      const resSB = await fetch(`${SB_URL}/rest/v1/kovi_dtcs?select=*&limit=5000`, {
+        headers: { 'apikey': SB_KEY, 'Authorization': `Bearer ${SB_KEY}` }
+      });
+      if (resSB.ok) baseSupabase = await resSB.json();
+    } else {
+      console.warn("Supabase não configurado. Os DTCs não terão descrição.");
+    }
 
     // 2. ASB (Logística Pátio)
     msg.innerText = "2/3: MAPEANDO VEÍCULOS NO PÁTIO (ASB)...";
@@ -212,7 +226,6 @@ async function iniciarSistemas() {
     const resMeta = await fetch(URL_METABASE);
     let metaRaw = await resMeta.json();
     
-    // Tratamento formato Metabase
     if(metaRaw.data && metaRaw.data.rows) {
       const cols = metaRaw.data.cols.map(c => c.display_name || c.name);
       baseMetabase = metaRaw.data.rows.map(r => { const o={}; cols.forEach((c,i)=>o[c]=r[i]); return o; });
@@ -222,7 +235,6 @@ async function iniciarSistemas() {
 
     loader.style.display = 'none';
     
-    // Alimenta as telas de fundo
     renderizarPátioASB();
     renderizarTabelaDB();
 
@@ -232,7 +244,7 @@ async function iniciarSistemas() {
 }
 
 // =========================================================
-// 4. LÓGICA DA GUIA 1: DIAGNÓSTICO (O FLUXO)
+// 4. LÓGICA DA GUIA 1: DIAGNÓSTICO
 // =========================================================
 function esterilizarDTCs(texto) {
   if (!texto) return [];
@@ -244,12 +256,14 @@ function analisarVeiculo() {
   const placa = document.getElementById('placa-busca').value.trim();
   if (placa.length < 7) { alert("Digite uma placa válida."); return; }
 
-  // Filtra todos os registros dessa placa nos últimos 15 dias
   const historicoCarro = baseMetabase.filter(r => 
     (r['Placa'] || r['placa'] || '').toUpperCase() === placa
   );
 
   document.getElementById('resultado-diag').style.display = 'block';
+
+  // Reseta o painel da IA
+  document.getElementById('ia-resposta').innerHTML = '<p style="font-size: 13px; color: var(--muted);">Com base nas falhas, bateria e histórico, o que devo fazer para evitar a recusa deste carro?</p>';
 
   if (historicoCarro.length === 0) {
     document.getElementById('veredito-bateria').className = 'verdict-box v-warn';
@@ -259,8 +273,7 @@ function analisarVeiculo() {
     return;
   }
 
-  // --- ANÁLISE DE BATERIA ---
-  // Ordena por data do mais antigo pro mais novo para o gráfico
+  // --- BATERIA ---
   const dadosBateria = historicoCarro
     .map(r => ({
       t: new Date(r['Data/Hora Leitura (Para o Gráfico)'] || r['Diagnóstico finalizado em']),
@@ -269,25 +282,23 @@ function analisarVeiculo() {
     .filter(p => !isNaN(p.y) && p.y > 0)
     .sort((a,b) => a.t - b.t);
 
-  // Veredito baseado na última leitura
   const ultimaTensao = dadosBateria.length > 0 ? dadosBateria[dadosBateria.length - 1].y : 0;
   const vereditoBox = document.getElementById('veredito-bateria');
   
   if (ultimaTensao < 12.0) {
     vereditoBox.className = 'verdict-box v-warn';
-    vereditoBox.innerHTML = `⚠ <strong>ATENÇÃO URGENTE:</strong> A bateria atual está em <strong>${ultimaTensao.toFixed(2)}V</strong>.<br>Risco altíssimo de recusa ou falha de partida. Substitua a bateria ou analise o alternador antes da entrega.`;
+    vereditoBox.innerHTML = `⚠ <strong>ATENÇÃO URGENTE:</strong> A bateria atual está em <strong><span class="info-val">${ultimaTensao.toFixed(2)}V</span></strong>.<br>Risco altíssimo de recusa ou falha de partida. Substitua a bateria ou analise o alternador antes da entrega.`;
   } else if (ultimaTensao < 12.4) {
     vereditoBox.className = 'verdict-box v-warn';
-    vereditoBox.innerHTML = `⚠ <strong>MONITORAMENTO:</strong> A bateria está em <strong>${ultimaTensao.toFixed(2)}V</strong>.<br>Necessita de carga lenta. Se o veículo for vendido hoje, pode gerar recusa no cliente.`;
+    vereditoBox.innerHTML = `⚠ <strong>MONITORAMENTO:</strong> A bateria está em <strong><span class="info-val">${ultimaTensao.toFixed(2)}V</span></strong>.<br>Necessita de carga lenta. Se o veículo for vendido hoje, pode gerar recusa no cliente.`;
   } else {
     vereditoBox.className = 'verdict-box v-ok';
-    vereditoBox.innerHTML = `✅ <strong>BATERIA SAUDÁVEL:</strong> Tensão atual de <strong>${ultimaTensao.toFixed(2)}V</strong>.<br>O sistema elétrico demonstra estar segurando carga adequadamente.`;
+    vereditoBox.innerHTML = `✅ <strong>BATERIA SAUDÁVEL:</strong> Tensão atual de <strong><span class="info-val">${ultimaTensao.toFixed(2)}V</span></strong>.<br>O sistema elétrico demonstra estar segurando carga adequadamente.`;
   }
 
   desenharGrafico(dadosBateria);
 
-  // --- ANÁLISE DE DTCs ---
-  // Pega a leitura mais recente que contenha erros
+  // --- DTCs ---
   const leiturasComDTC = historicoCarro
     .filter(r => r['Códigos encontrados'] || r['dtc'])
     .sort((a,b) => new Date(b['Diagnóstico finalizado em']) - new Date(a['Diagnóstico finalizado em']));
@@ -298,7 +309,6 @@ function analisarVeiculo() {
     const dtcsLimpos = esterilizarDTCs(codigosSujos);
     
     listaEl.innerHTML = dtcsLimpos.map(codigo => {
-      // Busca a definição no Supabase
       const info = baseSupabase.find(d => d.code === codigo);
       const desc = info ? info.desc : 'Código não catalogado no Supabase';
       const acao = info ? info.passos : 'Sem procedimento cadastrado';
@@ -341,7 +351,82 @@ function desenharGrafico(dados) {
 }
 
 // =========================================================
-// 5. LÓGICA DA GUIA 2: MONITOR ASB (PÁTIO)
+// 5. INTEGRAÇÃO COM A IA (CLAUDE / ANTHROPIC)
+// =========================================================
+function configurarChaveIA() {
+  const atual = localStorage.getItem('kovi_apikey') || '';
+  const chave = prompt("", atual);
+  
+  if (chave && chave.trim().startsWith('sk-ant')) {
+    localStorage.setItem('kovi_apikey', chave.trim());
+    alert("✅ Chave salva com sucesso!");
+  } else if (chave) {
+    alert("❌ Chave inválida. Ela deve começar com 'sk-ant'.");
+  }
+}
+
+async function gerarInsightIA() {
+  const apiKey = localStorage.getItem('kovi_apikey');
+  if (!apiKey) { alert("Você precisa configurar a Chave da API primeiro!"); configurarChaveIA(); return; }
+
+  const placaBusca = document.getElementById('placa-busca').value.trim();
+  const voltagemString = document.querySelector('.info-val')?.innerText || "0V";
+  
+  let listaDTCs = [];
+  document.querySelectorAll('.dtc-chip').forEach(tag => listaDTCs.push(tag.innerText));
+
+  const btn = document.getElementById('btn-ia');
+  const respostaBox = document.getElementById('ia-resposta');
+
+  btn.innerText = "◌ PENSANDO...";
+  btn.disabled = true;
+  respostaBox.innerHTML = '<p style="color:var(--purple); font-size:12px; font-family:var(--mono);">Analisando telemetria, bateria e manuais de falha...</p>';
+
+  const prompt = `Você é um Engenheiro de Diagnóstico Automotivo Sênior da Kovi.
+Seu objetivo é analisar o carro e gerar um plano de ação para EVITAR A RECUSA do veículo pelo cliente na hora da entrega.
+
+DADOS DO VEÍCULO:
+- Placa: ${placaBusca}
+- Tensão da Bateria: ${voltagemString} (Abaixo de 12.2V é risco altíssimo de recusa na entrega)
+- Códigos de Falha Registrados: ${listaDTCs.length > 0 ? listaDTCs.join(', ') : 'Nenhum código'}
+
+Crie um diagnóstico rápido, direto e em português com:
+1. Avaliação do risco de recusa imediato (Alto/Médio/Baixo).
+2. O que esses códigos significam em conjunto com essa tensão de bateria.
+3. Passo a passo prático e urgente do que o mecânico deve fazer AGORA no pátio para resolver.`;
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-3-haiku-20240307',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    const data = await response.json();
+    if (data.error) throw new Error(data.error.message);
+
+    const txtFormato = data.content[0].text.replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    respostaBox.innerHTML = `<div style="font-size: 13px; color: var(--text); line-height: 1.6;">${txtFormato}</div>`;
+    
+  } catch (err) {
+    respostaBox.innerHTML = `<p style="color:var(--neon-red); font-size:12px; font-family:var(--mono);">⚠ ERRO NA IA: ${err.message}</p>`;
+  }
+
+  btn.innerText = "Gerar Novo Insight";
+  btn.disabled = false;
+}
+
+// =========================================================
+// 6. LÓGICA DA GUIA 2: MONITOR ASB (PÁTIO)
 // =========================================================
 function renderizarPátioASB() {
   const container = document.getElementById('asb-container');
@@ -368,13 +453,11 @@ function renderizarPátioASB() {
       </div>
       <div class="asb-grid">
         ${carros.map(carro => {
-          
-          // Busca a última tensão no Metabase
           const diagMatch = baseMetabase.find(d => (d['Placa'] || d['placa'] || '').toUpperCase() === carro.placa.toUpperCase());
           const tensaoMeta = diagMatch ? parseFloat(diagMatch['Tensão Bateria'] || 0) : null;
           const bateriaFinal = tensaoMeta || parseFloat(carro.bateria || 0);
 
-          // A LÓGICA DO RECUSA ZERO: Se tá vendido e a bateria tá baixa, GRITA!
+          // RECUSA ZERO: Vendido e bateria < 12.2V pisca o alerta
           const riscoRecusa = carro.vendido && bateriaFinal > 0 && bateriaFinal < 12.2;
 
           return `
@@ -397,10 +480,16 @@ function renderizarPátioASB() {
 }
 
 // =========================================================
-// 6. LÓGICA DA GUIA 3: BANCO DE DADOS (SUPABASE)
+// 7. LÓGICA DA GUIA 3: BANCO DE DADOS (SUPABASE)
 // =========================================================
 function renderizarTabelaDB() {
   const tbody = document.getElementById('tabela-db');
+  
+  if (baseSupabase.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:20px; color:var(--muted);">Nenhum dado carregado do Supabase. Verifique a URL e a Chave no código.</td></tr>`;
+    return;
+  }
+
   tbody.innerHTML = baseSupabase.map(d => `
     <tr style="border-bottom: 1px solid var(--border); color: var(--muted);">
       <td style="padding: 10px; font-family: var(--mono); color: var(--amber); font-weight: bold;">${d.code}</td>
