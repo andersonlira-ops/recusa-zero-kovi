@@ -3,231 +3,352 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>RECUSA zero Kovi — Centro de Comando</title>
+  <title>RECUSA zero Kovi — Diagnóstico e Monitoramento</title>
   <link rel="icon" href="data:,">
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
   <style>
     :root {
       --bg: #060d1a; --surface: #0c1525; --surface2: #111e32;
       --border: #1e3555; --text: #e2e8f0; --muted: #8B949E;
-      --neon-green: #39ff14; --neon-red: #ff073a; --amber: #F0A500; --cyan: #22d3ee;
+      --neon-green: #39ff14; --neon-red: #ff073a; --amber: #F0A500; --cyan: #22d3ee; --purple: #a78bfa;
       --mono: 'JetBrains Mono', monospace;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: var(--bg); color: var(--text); font-family: 'Rajdhani', sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
+    body { background: var(--bg); color: var(--text); font-family: 'Rajdhani', sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: var(--bg); }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
 
-    /* HEADER */
-    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
-    .brand { font-size: 24px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
-    .brand span { color: var(--text); }
-    .brand span.neon { color: var(--amber); text-shadow: 0 0 10px rgba(240,165,0,0.4); }
-
-    .stats { display: flex; gap: 15px; }
-    .stat-box { background: rgba(255,255,255,0.03); border: 1px solid var(--border); padding: 8px 16px; border-radius: 6px; text-align: center; }
-    .stat-value { font-family: var(--mono); font-size: 18px; font-weight: 600; }
-    .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
-
-    .btn { background: transparent; color: white; border: 1px solid var(--border); padding: 8px 16px; border-radius: 4px; cursor: pointer; font-family: 'Rajdhani'; font-weight: 600; font-size: 14px; transition: all 0.2s; }
-    .btn:hover { background: rgba(255,255,255,0.05); border-color: var(--amber); color: var(--amber); }
-
-    /* MAIN & GRID */
-    main { padding: 30px; flex: 1; overflow-y: auto; }
-    .base-section { margin-bottom: 40px; }
-    .base-title { font-size: 20px; color: var(--text); border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 20px; letter-spacing: 1px; display: flex; justify-content: space-between; }
+    /* HEADER & TABS */
+    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 15px 24px; display: flex; justify-content: space-between; align-items: center; z-index: 100; }
+    .brand { font-size: 22px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
+    .brand span { color: var(--amber); text-shadow: 0 0 10px rgba(240,165,0,0.4); }
     
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
-    .card { background: var(--surface); border-radius: 8px; padding: 20px; position: relative; display: flex; flex-direction: column; gap: 12px; transition: transform 0.2s; border: 1px solid var(--border); }
-    .card:hover { transform: translateY(-3px); border-color: var(--cyan); }
+    .nav-tabs { display: flex; gap: 10px; }
+    .tab-btn { background: transparent; color: var(--muted); border: 1px solid transparent; border-bottom: 2px solid transparent; padding: 8px 16px; cursor: pointer; font-family: 'Rajdhani'; font-weight: 600; font-size: 15px; text-transform: uppercase; letter-spacing: 1px; transition: all 0.2s; }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--cyan); border-bottom: 2px solid var(--cyan); }
+
+    .btn { background: transparent; color: white; border: 1px solid var(--border); padding: 8px 16px; border-radius: 4px; cursor: pointer; font-family: 'Rajdhani'; font-weight: 600; font-size: 13px; transition: all 0.2s; text-transform: uppercase;}
+    .btn:hover { background: rgba(255,255,255,0.05); border-color: var(--cyan); }
+    .btn.primary { background: var(--cyan); color: #000; border: none; }
+
+    /* MAIN CONTAINER */
+    main { flex: 1; overflow-y: auto; padding: 24px; position: relative; }
+    .tab-content { display: none; animation: fadeIn 0.3s ease; }
+    .tab-content.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+
+    /* CARDS & PANELS */
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+    .panel-title { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; margin-bottom: 15px; display: flex; align-items: center; gap: 8px; }
+    .panel-title::before { content: ''; width: 3px; height: 14px; background: var(--cyan); border-radius: 2px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
     
-    .card.disp { border-color: rgba(57,255,20,0.3); box-shadow: inset 0 0 20px rgba(57,255,20,0.02); }
-    .card.vendido { border-color: rgba(255,7,58,0.4); opacity: 0.8; }
-    .card.urgente { border-color: var(--neon-red); box-shadow: 0 0 15px rgba(255,7,58,0.2); }
+    /* INPUTS */
+    .input-group { display: flex; gap: 10px; margin-bottom: 20px; }
+    .input-box { background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 10px 15px; border-radius: 6px; font-family: var(--mono); font-size: 16px; text-transform: uppercase; width: 250px; outline: none;}
+    .input-box:focus { border-color: var(--amber); }
 
-    .alerta-badge { position: absolute; top: 15px; right: -30px; background: var(--neon-red); color: white; font-size: 10px; font-weight: 700; letter-spacing: 1px; padding: 4px 30px; transform: rotate(45deg); display: none; }
-    .card.vendido .alerta-badge { display: block; }
-
-    .card-placa { font-family: var(--mono); font-size: 26px; font-weight: 600; text-align: center; letter-spacing: 2px; }
-    .card.disp .card-placa { color: var(--neon-green); }
-    .card.vendido .card-placa { color: var(--neon-red); text-decoration: line-through; }
-    .card-modelo { text-align: center; font-size: 11px; color: var(--muted); text-transform: uppercase; margin-top: -8px; margin-bottom: 8px; }
-
-    .info-row { display: flex; justify-content: space-between; align-items: center; background: var(--surface2); padding: 8px 12px; border-radius: 4px; border: 1px solid var(--border); }
-    .info-label { font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 600; }
-    .info-val { font-family: var(--mono); font-size: 14px; font-weight: 600; }
-    .bateria-critica { color: var(--neon-red); }
-
-    .dtc-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
-    .dtc-tag { background: rgba(34,211,238,0.1); border: 1px solid rgba(34,211,238,0.3); color: var(--cyan); padding: 2px 6px; border-radius: 4px; font-family: var(--mono); font-size: 10px; cursor: help; }
+    /* DIAGNÓSTICO ELEMENTS */
+    .verdict-box { padding: 15px; border-radius: 6px; font-family: var(--mono); font-size: 13px; line-height: 1.6; margin-bottom: 15px; border: 1px solid; }
+    .v-ok { background: rgba(57,255,20,0.05); border-color: rgba(57,255,20,0.3); color: var(--neon-green); }
+    .v-warn { background: rgba(255,7,58,0.05); border-color: rgba(255,7,58,0.3); color: var(--neon-red); }
     
-    .loader { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 50vh; color: var(--amber); font-family: var(--mono); letter-spacing: 2px; }
-    .spinner { width: 40px; height: 40px; border: 3px solid rgba(240,165,0,0.2); border-top-color: var(--amber); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 15px; }
-    @keyframes spin { to { transform: rotate(360deg); } }
+    .dtc-chip { display: inline-block; background: rgba(34,211,238,0.1); border: 1px solid rgba(34,211,238,0.3); color: var(--cyan); padding: 4px 10px; border-radius: 4px; font-family: var(--mono); font-size: 14px; margin: 0 5px 5px 0; }
+    .ai-box { background: rgba(167,139,250,0.05); border: 1px solid rgba(167,139,250,0.3); border-radius: 6px; padding: 15px; margin-top: 15px; }
+
+    /* ASB GRID */
+    .asb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 15px; }
+    .asb-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 15px; position: relative; }
+    .asb-card.risco { border-color: var(--neon-red); box-shadow: 0 0 15px rgba(255,7,58,0.15); }
+    .badge-vendido { position: absolute; top: 10px; right: 10px; background: var(--neon-red); color: white; font-size: 9px; padding: 3px 8px; border-radius: 3px; font-weight: bold; letter-spacing: 1px; }
+    .asb-plate { font-family: var(--mono); font-size: 20px; font-weight: 600; color: var(--amber); margin-bottom: 10px;}
+
+    /* LOADER OVERLAY */
+    #global-loader { position: fixed; inset: 0; background: rgba(6,13,26,0.9); z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .spinner { width: 50px; height: 50px; border: 3px solid rgba(34,211,238,0.2); border-top-color: var(--cyan); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px; }
   </style>
 </head>
 <body>
 
   <header>
-    <div class="brand">RECUSA zero <span class="neon">Kovi</span></div>
-    <div class="stats">
-      <div class="stat-box"><div class="stat-value" id="st-total">0</div><div class="stat-label">Total Frota</div></div>
-      <div class="stat-box"><div class="stat-value" id="st-diag" style="color:var(--cyan)">0</div><div class="stat-label">Diagnosticados</div></div>
-      <div class="stat-box"><div class="stat-value" id="st-crit" style="color:var(--neon-red)">0</div><div class="stat-label">Risco de Recusa (Urgente)</div></div>
+    <div class="brand">RECUSA zero <span>Kovi</span></div>
+    <div class="nav-tabs">
+      <button class="tab-btn active" onclick="mudarAba('diag')">1. Diagnóstico & IA</button>
+      <button class="tab-btn" onclick="mudarAba('asb')">2. Monitor ASB (Pátio)</button>
+      <button class="tab-btn" onclick="mudarAba('db')">3. Banco de Dados</button>
     </div>
-    <div class="controls">
-      <button class="btn" onclick="sincronizarTudo()">↺ Atualizar Dados</button>
-    </div>
+    <button class="btn" onclick="iniciarSistemas()">↻ Sincronizar Tudo</button>
   </header>
 
   <main>
-    <div id="loader" class="loader">
+    <div id="global-loader">
       <div class="spinner"></div>
-      <div id="load-text">INICIANDO...</div>
+      <div id="loader-msg" style="font-family: var(--mono); color: var(--cyan); letter-spacing: 2px;">CONECTANDO ÀS 3 APIS...</div>
     </div>
-    <div id="main-content" style="display:none;"></div>
+
+    <div id="tab-diag" class="tab-content active">
+      <div class="panel">
+        <div class="panel-title">Iniciar Diagnóstico de Veículo</div>
+        <div class="input-group">
+          <input type="text" id="placa-busca" class="input-box" placeholder="DIGITE A PLACA..." maxlength="10" oninput="this.value = this.value.toUpperCase()">
+          <button class="btn primary" onclick="analisarVeiculo()">Analisar Histórico</button>
+        </div>
+      </div>
+
+      <div id="resultado-diag" style="display: none;">
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-title">Comportamento da Bateria (Últimos 15 dias)</div>
+            <div id="veredito-bateria" class="verdict-box"></div>
+            <div style="height: 220px; width: 100%; position: relative;">
+              <canvas id="chart-bateria"></canvas>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">Falhas Registradas (Esterilizadas)</div>
+            <div id="lista-dtcs">Nenhum DTC registrado.</div>
+            
+            <div class="ai-box">
+              <div style="color: var(--purple); font-size: 12px; font-weight: bold; letter-spacing: 1px; margin-bottom: 10px;">✦ AGENTE IA — PLANO DE AÇÃO</div>
+              <p style="font-size: 13px; color: var(--muted); margin-bottom: 10px;">Com base nas falhas e no banco de dados do Supabase, o que devo fazer?</p>
+              <button class="btn" style="border-color: var(--purple); color: var(--purple);" onclick="alert('Integração com Claude/IA vai aqui! (Requer chave API)')">Gerar Insight Diagnóstico</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-asb" class="tab-content">
+      <div class="panel" style="background: transparent; border: none; padding: 0;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px;">
+          <div>
+            <div style="font-size: 24px; color: var(--text); font-weight: bold;">Pátio Virtual ASB</div>
+            <div style="font-size: 12px; color: var(--muted);">Veículos prontos para entrega. Monitoramento de bateria em tempo real para evitar recusas.</div>
+          </div>
+          <div style="text-align: right;">
+            <div style="font-size: 11px; color: var(--neon-red); font-weight: bold; letter-spacing: 1px;">⚠ RISCO DE RECUSA</div>
+            <div style="font-size: 10px; color: var(--muted);">Veículos VENDIDOS com bateria < 12.2V</div>
+          </div>
+        </div>
+        <div id="asb-container"></div>
+      </div>
+    </div>
+
+    <div id="tab-db" class="tab-content">
+      <div class="panel">
+        <div class="panel-title">Dicionário de Falhas (Supabase)</div>
+        <p style="font-size: 13px; color: var(--muted); margin-bottom: 20px;">Estes são os códigos carregados dinamicamente da sua base na nuvem.</p>
+        <div style="max-height: 500px; overflow-y: auto;">
+          <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 12px;">
+            <thead>
+              <tr style="border-bottom: 1px solid var(--border); color: var(--cyan);">
+                <th style="padding: 10px;">Código</th>
+                <th style="padding: 10px;">Descrição</th>
+                <th style="padding: 10px;">Sistema</th>
+                <th style="padding: 10px;">Ação Recomendada</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-db"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   </main>
 
 <script>
 // =========================================================
-// 1. CONEXÃO DIRETA COM O SUPABASE (DTCs)
-// =========================================================
-const SB_URL = "https://uspmimhbhskuzxqwayxg.supabase.co"; 
-const SB_KEY = "sb_publishable_BkUikShBaJA1bznX9w4UsA_u5123xzv";
-
-let dtcsSupabase = []; // Vai guardar os códigos que vierem da nuvem
-
-async function carregarDTCsDoSupabase() {
-  try {
-    const res = await fetch(`${SB_URL}/rest/v1/kovi_dtcs?select=*&limit=5000`, {
-      method: 'GET',
-      headers: {
-        'apikey': SB_KEY,
-        'Authorization': `Bearer ${SB_KEY}`,
-        'Content-Type': 'application/json'
-      }
-    });
-    
-    if (res.ok) {
-      dtcsSupabase = await res.json();
-      console.log(`✅ ${dtcsSupabase.length} códigos DTC carregados do Supabase!`);
-    } else {
-      console.warn(`Supabase retornou erro: ${res.status}`);
-    }
-  } catch (erro) {
-    console.error("Erro ao puxar DTCs do Supabase:", erro);
-  }
-}
-
-function buscarInfoDTC(code) {
-  // Procura o código na lista que veio do Supabase
-  const info = dtcsSupabase.find(d => d.code === code);
-  
-  if (info) {
-    return { d: info.desc, si: info.sistema || 'Geral', se: info.sev || '—' };
-  }
-  return { d: 'Código não catalogado', si: 'Desconhecido', se: '—' };
-}
-
-// =========================================================
-// 2. O ESTERILIZADOR DE DTCs
-// =========================================================
-function esterilizarDTCs(entradaSuja) {
-  if (!entradaSuja) return [];
-  let limpo = entradaSuja.toUpperCase().replace(/[^A-Z0-9]/g, ' ');
-  let codigos = limpo.split(/\s+/).filter(c => c.length > 3);
-  return [...new Set(codigos)];
-}
-
-// =========================================================
-// 3. URLs DAS APIs (Metabase e Monitor ASB)
+// 1. CONFIGURAÇÕES E VARIÁVEIS GLOBAIS
 // =========================================================
 const URL_ASB = "https://script.google.com/macros/s/AKfycbz27fNRRsPI2tLeb9Vrffgcfk4lzsXFzdEcMXkzlmgOQB8ep7CT9YEYiT-cnZ0jwhEJzg/exec";
 const URL_METABASE = "https://script.google.com/macros/s/AKfycbyqp4I3WwQEA0yBvPAhU2q_DDUEL6fIwm4Svc2KERzcAVUYZKD0o8oveKpGUhpbzDG7vw/exec";
+const SB_URL = "https://uspmimhbhskuzxqwayxg.supabase.co"; 
+const SB_KEY = "sb_publishable_BkUikShBaJA1bznX9w4UsA_u5123xzv";
 
-let frotaUnificada = [];
+let baseMetabase = []; // Telemetria bruta (15 dias de toda a frota)
+let baseASB = [];      // Logística do pátio
+let baseSupabase = []; // Dicionário de DTCs
+let chartInstancia = null;
 
 // =========================================================
-// 4. MOTOR DE SINCRONIZAÇÃO
+// 2. NAVEGAÇÃO ENTRE AS ABAS
 // =========================================================
-async function sincronizarTudo() {
-  document.getElementById('loader').style.display = 'flex';
-  document.getElementById('main-content').style.display = 'none';
+function mudarAba(abaId) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
   
+  document.getElementById('tab-' + abaId).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+// =========================================================
+// 3. MOTOR DE BUSCA NAS 3 APIS
+// =========================================================
+async function iniciarSistemas() {
+  const loader = document.getElementById('global-loader');
+  const msg = document.getElementById('loader-msg');
+  loader.style.display = 'flex';
+
   try {
-    // 1. Puxa os DTCs do Supabase primeiro
-    document.getElementById('load-text').innerText = "BAIXANDO DICIONÁRIO DE FALHAS (SUPABASE)...";
-    await carregarDTCsDoSupabase();
+    // 1. SUPABASE (Dicionário)
+    msg.innerText = "1/3: BAIXANDO DICIONÁRIO DE FALHAS (SUPABASE)...";
+    const resSB = await fetch(`${SB_URL}/rest/v1/kovi_dtcs?select=*&limit=5000`, {
+      headers: { 'apikey': SB_KEY, 'Authorization': `Bearer ${SB_KEY}` }
+    });
+    if (resSB.ok) baseSupabase = await resSB.json();
 
-    // 2. Puxa ASB
-    document.getElementById('load-text').innerText = "BAIXANDO STATUS DA OPERAÇÃO...";
-    const reqASB = await fetch(URL_ASB);
-    const dadosASB = await reqASB.json();
+    // 2. ASB (Logística Pátio)
+    msg.innerText = "2/3: MAPEANDO VEÍCULOS NO PÁTIO (ASB)...";
+    const resASB = await fetch(URL_ASB);
+    baseASB = await resASB.json();
 
-    // 3. Puxa Metabase
-    document.getElementById('load-text').innerText = "BAIXANDO TELEMETRIA E DIAGNÓSTICOS...";
-    const reqMetabase = await fetch(URL_METABASE);
-    let dadosMetabase = await reqMetabase.json();
+    // 3. METABASE (Telemetria 15 dias)
+    msg.innerText = "3/3: BAIXANDO TELEMETRIA E DIAGNÓSTICOS (METABASE)...";
+    const resMeta = await fetch(URL_METABASE);
+    let metaRaw = await resMeta.json();
     
-    if(dadosMetabase.data && dadosMetabase.data.rows) {
-      const cols = dadosMetabase.data.cols.map(c => c.display_name || c.name);
-      dadosMetabase = dadosMetabase.data.rows.map(r => { const o={}; cols.forEach((c,i)=>o[c]=r[i]); return o; });
+    // Tratamento formato Metabase
+    if(metaRaw.data && metaRaw.data.rows) {
+      const cols = metaRaw.data.cols.map(c => c.display_name || c.name);
+      baseMetabase = metaRaw.data.rows.map(r => { const o={}; cols.forEach((c,i)=>o[c]=r[i]); return o; });
+    } else {
+      baseMetabase = metaRaw;
     }
 
-    // 4. Cruzamento
-    document.getElementById('load-text').innerText = "CRUZANDO DADOS PARA PREVENÇÃO DE RECUSAS...";
+    loader.style.display = 'none';
+    
+    // Alimenta as telas de fundo
+    renderizarPátioASB();
+    renderizarTabelaDB();
 
-    frotaUnificada = dadosASB.map(carroASB => {
-      const diagMatch = dadosMetabase.find(d => 
-        (d['Placa'] || d['placa'] || '').toUpperCase() === carroASB.placa.toUpperCase()
-      );
-
-      let dtcs = [];
-      let tensaoMetabase = null;
-
-      if (diagMatch) {
-        const codigosSujos = diagMatch['Códigos encontrados'] || diagMatch['dtc'];
-        dtcs = esterilizarDTCs(codigosSujos);
-        tensaoMetabase = parseFloat(diagMatch['Tensão Bateria'] || diagMatch['tensao'] || 0);
-      }
-
-      let v = tensaoMetabase || parseFloat(carroASB.bateria || 0);
-      let route = 'MECÂNICA';
-      if (v > 0 && v < 12.0) route = 'ELÉTRICA_URGENTE';
-      else if (v < 12.4) route = 'ELÉTRICA_INVESTIGAR';
-
-      return {
-        ...carroASB,
-        bateriaReal: v,
-        dtcsProcessados: dtcs,
-        roteamento: route,
-        temDiag: !!diagMatch
-      };
-    });
-
-    renderizarSuperGrid();
-
-  } catch (err) {
-    document.getElementById('loader').innerHTML = `<div style="color:var(--neon-red)">ERRO FATAL DE CONEXÃO: ${err.message}</div>`;
+  } catch (erro) {
+    msg.innerHTML = `<span style="color:var(--neon-red)">ERRO DE CONEXÃO: ${erro.message}</span><br><br><button class="btn" onclick="iniciarSistemas()">Tentar Novamente</button>`;
   }
 }
 
 // =========================================================
-// 5. RENDERIZAÇÃO DO SUPER PAINEL
+// 4. LÓGICA DA GUIA 1: DIAGNÓSTICO (O FLUXO)
 // =========================================================
-function renderizarSuperGrid() {
-  const content = document.getElementById('main-content');
-  content.innerHTML = '';
+function esterilizarDTCs(texto) {
+  if (!texto) return [];
+  let limpo = texto.toUpperCase().replace(/[^A-Z0-9]/g, ' ');
+  return [...new Set(limpo.split(/\s+/).filter(c => c.length > 3))];
+}
 
-  let contCriticos = 0;
-  let contDiag = 0;
+function analisarVeiculo() {
+  const placa = document.getElementById('placa-busca').value.trim();
+  if (placa.length < 7) { alert("Digite uma placa válida."); return; }
+
+  // Filtra todos os registros dessa placa nos últimos 15 dias
+  const historicoCarro = baseMetabase.filter(r => 
+    (r['Placa'] || r['placa'] || '').toUpperCase() === placa
+  );
+
+  document.getElementById('resultado-diag').style.display = 'block';
+
+  if (historicoCarro.length === 0) {
+    document.getElementById('veredito-bateria').className = 'verdict-box v-warn';
+    document.getElementById('veredito-bateria').innerHTML = `⚠ <strong>VEÍCULO SEM TELEMETRIA.</strong><br>Não há dados de tensão ou diagnóstico para a placa ${placa} nos últimos 15 dias. O rastreador pode estar offline.`;
+    document.getElementById('lista-dtcs').innerHTML = 'Sem registros.';
+    if(chartInstancia) chartInstancia.destroy();
+    return;
+  }
+
+  // --- ANÁLISE DE BATERIA ---
+  // Ordena por data do mais antigo pro mais novo para o gráfico
+  const dadosBateria = historicoCarro
+    .map(r => ({
+      t: new Date(r['Data/Hora Leitura (Para o Gráfico)'] || r['Diagnóstico finalizado em']),
+      y: parseFloat(r['Tensão Bateria'] || r['tensao'] || 0)
+    }))
+    .filter(p => !isNaN(p.y) && p.y > 0)
+    .sort((a,b) => a.t - b.t);
+
+  // Veredito baseado na última leitura
+  const ultimaTensao = dadosBateria.length > 0 ? dadosBateria[dadosBateria.length - 1].y : 0;
+  const vereditoBox = document.getElementById('veredito-bateria');
+  
+  if (ultimaTensao < 12.0) {
+    vereditoBox.className = 'verdict-box v-warn';
+    vereditoBox.innerHTML = `⚠ <strong>ATENÇÃO URGENTE:</strong> A bateria atual está em <strong>${ultimaTensao.toFixed(2)}V</strong>.<br>Risco altíssimo de recusa ou falha de partida. Substitua a bateria ou analise o alternador antes da entrega.`;
+  } else if (ultimaTensao < 12.4) {
+    vereditoBox.className = 'verdict-box v-warn';
+    vereditoBox.innerHTML = `⚠ <strong>MONITORAMENTO:</strong> A bateria está em <strong>${ultimaTensao.toFixed(2)}V</strong>.<br>Necessita de carga lenta. Se o veículo for vendido hoje, pode gerar recusa no cliente.`;
+  } else {
+    vereditoBox.className = 'verdict-box v-ok';
+    vereditoBox.innerHTML = `✅ <strong>BATERIA SAUDÁVEL:</strong> Tensão atual de <strong>${ultimaTensao.toFixed(2)}V</strong>.<br>O sistema elétrico demonstra estar segurando carga adequadamente.`;
+  }
+
+  desenharGrafico(dadosBateria);
+
+  // --- ANÁLISE DE DTCs ---
+  // Pega a leitura mais recente que contenha erros
+  const leiturasComDTC = historicoCarro
+    .filter(r => r['Códigos encontrados'] || r['dtc'])
+    .sort((a,b) => new Date(b['Diagnóstico finalizado em']) - new Date(a['Diagnóstico finalizado em']));
+
+  const listaEl = document.getElementById('lista-dtcs');
+  if (leiturasComDTC.length > 0) {
+    const codigosSujos = leiturasComDTC[0]['Códigos encontrados'] || leiturasComDTC[0]['dtc'];
+    const dtcsLimpos = esterilizarDTCs(codigosSujos);
+    
+    listaEl.innerHTML = dtcsLimpos.map(codigo => {
+      // Busca a definição no Supabase
+      const info = baseSupabase.find(d => d.code === codigo);
+      const desc = info ? info.desc : 'Código não catalogado no Supabase';
+      const acao = info ? info.passos : 'Sem procedimento cadastrado';
+      
+      return `
+        <div style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px dashed var(--border);">
+          <span class="dtc-chip">${codigo}</span> <span style="font-size:14px; font-weight:600; color:var(--text);">${desc}</span>
+          <div style="font-size:11px; color:var(--muted); margin-top:5px;"><strong>PROCEDIMENTO:</strong> ${acao.substring(0,100)}...</div>
+        </div>
+      `;
+    }).join('');
+  } else {
+    listaEl.innerHTML = '<span style="color:var(--neon-green)">✅ Nenhuma falha (DTC) encontrada no último diagnóstico.</span>';
+  }
+}
+
+function desenharGrafico(dados) {
+  const ctx = document.getElementById('chart-bateria').getContext('2d');
+  if (chartInstancia) chartInstancia.destroy();
+
+  chartInstancia = new Chart(ctx, {
+    type: 'line',
+    data: {
+      datasets: [{
+        label: 'Tensão (V)',
+        data: dados.map(pt => ({ x: pt.t, y: pt.y })),
+        borderColor: '#22d3ee', borderWidth: 2, pointRadius: 2,
+        backgroundColor: 'rgba(34,211,238,0.1)', fill: true, tension: 0.3
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { type: 'time', time: { unit: 'day' }, ticks: { color: '#8B949E' }, grid: { display: false } },
+        y: { min: 10, max: 15, ticks: { color: '#8B949E' }, grid: { color: '#1e3555' } }
+      }
+    }
+  });
+}
+
+// =========================================================
+// 5. LÓGICA DA GUIA 2: MONITOR ASB (PÁTIO)
+// =========================================================
+function renderizarPátioASB() {
+  const container = document.getElementById('asb-container');
+  container.innerHTML = '';
 
   const grupos = {};
-  frotaUnificada.forEach(carro => {
-    if (carro.roteamento === 'ELÉTRICA_URGENTE') contCriticos++;
-    if (carro.temDiag) contDiag++;
-
+  baseASB.forEach(carro => {
     let base = "SEM LOCAL";
     if (carro.local && carro.local !== "Sem local" && carro.local !== "—") {
       base = carro.local.split('-')[0].toUpperCase();
@@ -236,69 +357,61 @@ function renderizarSuperGrid() {
     grupos[base].push(carro);
   });
 
-  document.getElementById('st-total').innerText = frotaUnificada.length;
-  document.getElementById('st-diag').innerText = contDiag;
-  document.getElementById('st-crit').innerText = contCriticos;
-
   Object.keys(grupos).sort().forEach(base => {
-    const carrosDaBase = grupos[base];
-    
+    const carros = grupos[base];
     const section = document.createElement('div');
-    section.className = 'base-section';
-
+    section.style.marginBottom = "30px";
+    
     section.innerHTML = `
-      <div class="base-title">
-        <div>📍 BASE: <strong>${base}</strong></div>
-        <div style="font-size: 14px; color: var(--muted);">${carrosDaBase.length} veículos</div>
+      <div style="font-size: 16px; color: var(--text); border-bottom: 1px solid var(--border); padding-bottom: 5px; margin-bottom: 15px;">
+        📍 <strong>${base}</strong> <span style="font-size:12px; color:var(--muted); float:right;">${carros.length} veículos</span>
       </div>
-      <div class="grid">
-        ${carrosDaBase.map(carro => {
+      <div class="asb-grid">
+        ${carros.map(carro => {
           
-          const isUrgente = carro.roteamento === 'ELÉTRICA_URGENTE';
-          const corBateria = carro.bateriaReal < 12.0 ? 'var(--neon-red)' : carro.bateriaReal < 12.4 ? 'var(--amber)' : 'var(--neon-green)';
-          const routeLabel = carro.roteamento.replace('_', ' ');
+          // Busca a última tensão no Metabase
+          const diagMatch = baseMetabase.find(d => (d['Placa'] || d['placa'] || '').toUpperCase() === carro.placa.toUpperCase());
+          const tensaoMeta = diagMatch ? parseFloat(diagMatch['Tensão Bateria'] || 0) : null;
+          const bateriaFinal = tensaoMeta || parseFloat(carro.bateria || 0);
 
-          // Passa o mouse nas tags e vê a mágica do Supabase
-          const tagsDTC = carro.dtcsProcessados.map(codigo => {
-            const info = buscarInfoDTC(codigo);
-            return `<span class="dtc-tag" title="${info.d} | Setor: ${info.si}">${codigo}</span>`;
-          }).join('');
+          // A LÓGICA DO RECUSA ZERO: Se tá vendido e a bateria tá baixa, GRITA!
+          const riscoRecusa = carro.vendido && bateriaFinal > 0 && bateriaFinal < 12.2;
 
           return `
-            <div class="card ${carro.vendido ? 'vendido' : 'disp'} ${isUrgente ? 'urgente' : ''}">
-              ${carro.vendido ? '<div class="alerta-badge">VENDIDO</div>' : ''}
-              <div class="card-placa">${carro.placa}</div>
-              <div class="card-modelo">${carro.modelo}</div>
-              
-              <div class="info-row">
-                <span class="info-label">Bateria Real</span>
-                <span class="info-val" style="color:${corBateria}">${carro.bateriaReal.toFixed(2)}V</span>
+            <div class="asb-card ${riscoRecusa ? 'risco' : ''}" style="cursor:pointer;" onclick="document.getElementById('placa-busca').value='${carro.placa}'; mudarAba('diag'); analisarVeiculo();">
+              ${carro.vendido ? '<div class="badge-vendido">VENDIDO</div>' : ''}
+              <div class="asb-plate">${carro.placa}</div>
+              <div style="font-size:10px; color:var(--muted); margin-bottom:8px; text-transform:uppercase;">${carro.modelo}</div>
+              <div style="display:flex; justify-content:space-between; border-top:1px solid var(--border); padding-top:8px;">
+                <span style="font-size:11px; color:var(--muted);">BATERIA ATUAL:</span>
+                <span style="font-family:var(--mono); font-weight:bold; color:${bateriaFinal < 12.2 ? 'var(--neon-red)' : 'var(--neon-green)'}">${bateriaFinal.toFixed(2)}V</span>
               </div>
-              
-              <div class="info-row">
-                <span class="info-label">Diagnóstico</span>
-                <span class="info-val" style="font-size:11px; color:${isUrgente ? 'var(--neon-red)' : 'var(--cyan)'}">${carro.temDiag ? routeLabel : 'SEM REGISTRO'}</span>
-              </div>
-
-              ${carro.dtcsProcessados.length > 0 ? `
-                <div style="margin-top: 8px;">
-                  <span class="info-label" style="font-size:9px;">Códigos DTC Encontrados:</span>
-                  <div class="dtc-tags">${tagsDTC}</div>
-                </div>
-              ` : ''}
+              ${riscoRecusa ? '<div style="font-size:9px; color:var(--neon-red); margin-top:5px; font-weight:bold;">⚠ RISCO DE RECUSA NA ENTREGA</div>' : ''}
             </div>
           `;
         }).join('')}
       </div>
     `;
-    content.appendChild(section);
+    container.appendChild(section);
   });
-
-  document.getElementById('loader').style.display = 'none';
-  content.style.display = 'block';
 }
 
-window.onload = sincronizarTudo;
+// =========================================================
+// 6. LÓGICA DA GUIA 3: BANCO DE DADOS (SUPABASE)
+// =========================================================
+function renderizarTabelaDB() {
+  const tbody = document.getElementById('tabela-db');
+  tbody.innerHTML = baseSupabase.map(d => `
+    <tr style="border-bottom: 1px solid var(--border); color: var(--muted);">
+      <td style="padding: 10px; font-family: var(--mono); color: var(--amber); font-weight: bold;">${d.code}</td>
+      <td style="padding: 10px;">${d.desc}</td>
+      <td style="padding: 10px;">${d.sistema || '—'}</td>
+      <td style="padding: 10px; font-size: 10px;">${(d.passos || '—').substring(0, 80)}...</td>
+    </tr>
+  `).join('');
+}
+
+window.onload = iniciarSistemas;
 </script>
 </body>
 </html>
